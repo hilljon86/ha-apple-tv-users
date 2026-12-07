@@ -15,7 +15,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .common import AppleTV, apple_tvs, remove_leftovers
+from .common import AppleTV, apple_tvs, remove_leftovers, sync_entity_ids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ REFRESH_EVERY = timedelta(hours=6)
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: Any) -> None:
     selects = [AppleTVUserSelect(tv) for tv in apple_tvs(hass)]
     remove_leftovers(hass, entry, "select", {select.unique_id for select in selects if select.unique_id})
+    sync_entity_ids(hass, entry, "select", {select.unique_id: select.entity_id for select in selects if select.unique_id})
     async_add_entities(selects)
 
 

@@ -112,3 +112,29 @@ async def test_the_siri_button(hass: HomeAssistant) -> None:
     assert hass.states.get("button.nursery_siri") is None
     await hass.services.async_call(BUTTON_DOMAIN, SERVICE_PRESS, {ATTR_ENTITY_ID: "button.bedroom_apple_tv_siri"}, blocking=True)
     assert api.hid_command.await_args_list == [call(True, HidCommand.Siri), call(False, HidCommand.Siri)]
+
+
+async def test_names_follow_the_tvs_when_they_move(hass: HomeAssistant) -> None:
+    """2 Dec: the Porch's Apple TV went to the Garage (media_player.garage_apple_tv) and a new one, with a
+    model id rather than a name, took media_player.porch. The old box's entities were porch_*."""
+    from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN
+
+    old_porch = add_device(hass, "OLD", "Garage Apple TV", "Apple TV 4K (gen 2)", "garage_apple_tv")
+    new_porch = add_device(hass, "NEW", "Porch Apple TV", "AppleTV18,1", "porch")
+    for tv in (old_porch, new_porch):
+        tv.runtime_data = SimpleNamespace(atv=None)
+    hass.config.components.add("zeroconf")
+    entry = MockConfigEntry(domain=DOMAIN, title="Apple TV Users")
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    registry.async_get_or_create(SELECT_DOMAIN, DOMAIN, "OLD_user", suggested_object_id="porch_user", config_entry=entry)
+    registry.async_get_or_create(SELECT_DOMAIN, DOMAIN, "NEW_user", suggested_object_id="porch_user_2", config_entry=entry)
+    registry.async_get_or_create(BUTTON_DOMAIN, DOMAIN, "OLD_siri", suggested_object_id="porch_siri", config_entry=entry)
+    with patch("homeassistant.components.apple_tv.async_setup_entry", return_value=True):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert registry.async_get_entity_id(SELECT_DOMAIN, DOMAIN, "OLD_user") == "select.garage_apple_tv_user"
+    assert registry.async_get_entity_id(SELECT_DOMAIN, DOMAIN, "NEW_user") == "select.porch_user"
+    assert registry.async_get_entity_id(BUTTON_DOMAIN, DOMAIN, "OLD_siri") == "button.garage_apple_tv_siri"
+    # the new model's id counts as an Apple TV
+    assert registry.async_get_entity_id(BUTTON_DOMAIN, DOMAIN, "NEW_siri") == "button.porch_siri"

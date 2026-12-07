@@ -19,12 +19,13 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .common import AppleTV, apple_tvs, remove_leftovers
+from .common import AppleTV, apple_tvs, remove_leftovers, sync_entity_ids
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: Any) -> None:
     buttons = [AppleTVSiriButton(tv) for tv in apple_tvs(hass)]
     remove_leftovers(hass, entry, "button", {button.unique_id for button in buttons if button.unique_id})
+    sync_entity_ids(hass, entry, "button", {button.unique_id: button.entity_id for button in buttons if button.unique_id})
     async_add_entities(buttons)
 
 
